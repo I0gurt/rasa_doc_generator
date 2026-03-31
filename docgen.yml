@@ -1,0 +1,59 @@
+# docgen.yml — Scope configuration for generate_docs.py
+#
+# This file controls which files are included in or excluded from documentation
+# generation. Edit this file to adapt the generator to a different project
+# structure without touching generate_docs.py itself.
+#
+# All folder paths are relative to the repository root.
+
+# ---------------------------------------------------------------------------
+# Folders to scan for eligible Python files.
+# All .py files found recursively under these folders are candidates,
+# subject to the exclusion rules below.
+# ---------------------------------------------------------------------------
+scan_folders:
+  - actions
+  - utils
+
+# ---------------------------------------------------------------------------
+# Exact filenames to exclude (case-insensitive).
+# Files matching any of these names are skipped regardless of location.
+# ---------------------------------------------------------------------------
+excluded_filenames:
+  - __init__.py
+  - config.py
+  - settings.py
+  - constants.py
+  - old_rag.py
+  - test_myit_async.py
+  - tst_gpt4.py
+  - tst_tardis_gpt.py
+
+# ---------------------------------------------------------------------------
+# Subfolders to exclude entirely (matched at any depth in the tree).
+# Any file whose path contains one of these folder names is skipped.
+# Use this to exclude service client modules, test folders, or any
+# subfolder whose files are not Rasa Action subclasses.
+# ---------------------------------------------------------------------------
+excluded_subfolders:
+  - unittests
+  - nir
+  - notebooks
+  - local-integration-tests
+  - testcov
+  - hooks
+  # Service client modules — HTTP/LDAP clients, not Rasa Action subclasses
+  - service_alpha
+  - service_gamma
+  - directory_service
+
+# ---------------------------------------------------------------------------
+# POC file prefixes (used with the --poc flag).
+# When --poc is passed, only action files whose names start with one of
+# these prefixes are included from the actions/ folder.
+# utils/ is always fully included in --poc mode.
+# ---------------------------------------------------------------------------
+poc_file_prefixes:
+  - action_alpha_
+  - action_gamma_
+  - action_delta_

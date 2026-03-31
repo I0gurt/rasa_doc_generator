@@ -1,0 +1,89 @@
+# ---------------------------------------------------------------------------
+# generate-docs pipeline template
+#
+# Reusable CI job for automated LLM documentation generation.
+# Source: https://gitlab.devops.telekom.de/rnai/voicecast/tools/backend-doc-test
+#
+# To import this job into your project, add to your .gitlab-ci.yml:
+#
+#   include:
+#     - project: rnai/voicecast/tools/backend-doc-test
+#       ref: generator
+#       file: /.gitlab-ci.yml
+#
+#   variables:
+#     DOCS_BRANCH: "dev"          # branch to commit generated docs back to
+#
+# Required CI/CD variables (Settings -> CI/CD -> Variables):
+#   AZURE_OPENAI_API_KEY   - Azure OpenAI API key (masked)
+#   DOCS_PUSH_TOKEN        - Project Access Token with write_repository scope (masked)
+# ---------------------------------------------------------------------------
+
+stages:
+  - docs
+
+variables:
+  # Branch to commit docs to. Override in your project if different.
+  DOCS_BRANCH: "dev"
+  # Auto-derived: points to the source file browser URL in the consuming project.
+  # Override only if you need a custom URL.
+  DOCS_BASE_URL: "https://${CI_SERVER_HOST}/${CI_PROJECT_PATH}/-/blob/${DOCS_BRANCH}"
+  # Source location of the generator tool (do not change)
+  _GENERATOR_PROJECT: "rnai/voicecast/tools/backend-doc-test"
+  _GENERATOR_BRANCH: "generator"
+  _GENERATOR_BASE: "https://gitlab.devops.telekom.de/${_GENERATOR_PROJECT}/-/raw/${_GENERATOR_BRANCH}"
+
+# ---------------------------------------------------------------------------
+# Hidden job template — extend this to create your own trigger rules
+# ---------------------------------------------------------------------------
+.generate-docs:
+  stage: docs
+  image: dockerhub.devops.telekom.de/python:3.10
+  tags:
+    - aws_run_sysbox_s
+  timeout: 30m
+  variables:
+    GIT_DEPTH: 0
+  before_script:
+    - echo "=== Downloading generator tool ==="
+    - >
+      curl --fail --silent --show-error
+      --header "PRIVATE-TOKEN: ${DOCS_PUSH_TOKEN}"
+      "${_GENERATOR_BASE}/generate_docs.py"
+      -o generate_docs.py
+    - >
+      curl --fail --silent --show-error
+      --header "PRIVATE-TOKEN: ${DOCS_PUSH_TOKEN}"
+      "${_GENERATOR_BASE}/requirements-docs.txt"
+      -o requirements-docs-tool.txt
+    - echo "=== Setting up environment ==="
+    - pwd
+    - ls -l generate_docs.py requirements-docs-tool.txt
+    - which python
+    - python --version
+    - pip install --upgrade pip
+    - pip install -r requirements-docs-tool.txt
+    - export PYTHONPATH=.
+    - echo "=== Environment ready ==="
+  script:
+    - python generate_docs.py
+    - git config user.email "ci-bot@${CI_SERVER_HOST}"
+    - git config user.name "CI Bot"
+    - git add actions/ utils/ docs/
+    - "git diff --cached --quiet || git commit -m 'docs: add generated documentation [skip ci]'"
+    - "git push https://oauth2:${DOCS_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git HEAD:${DOCS_BRANCH}"
+  artifacts:
+    paths:
+      - docs/
+    expire_in: 7 days
+
+# ---------------------------------------------------------------------------
+# Concrete job - manual trigger on the configured docs branch.
+# Override rules in your project if a different trigger is needed.
+# ---------------------------------------------------------------------------
+generate-docs:
+  extends: .generate-docs
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $DOCS_BRANCH"
+      when: manual
+      allow_failure: true
